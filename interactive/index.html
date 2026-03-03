@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evolutionary Intelligence Lab — Standalone GA/EA Sandbox</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121936;
+      --soft: #1c2550;
+      --line: #2f3a73;
+      --text: #edf1ff;
+      --muted: #aeb9e7;
+      --accent: #78a6ff;
+      --ok: #3ddc97;
+      --warn: #ffcc66;
+      --danger: #ff7a90;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#0b1020,#0d1430);color:var(--text);font-family:Inter,system-ui,Segoe UI,sans-serif}
+    .wrap{max-width:1200px;margin:0 auto;padding:0 1rem}
+    header{position:sticky;top:0;z-index:20;background:rgba(11,16,32,.92);backdrop-filter: blur(6px);border-bottom:1px solid var(--line)}
+    header .wrap{padding:1rem}
+    h1{margin:.2rem 0;font-size:1.5rem}
+    .sub{color:var(--muted);margin:0 0 .8rem}
+    nav{display:flex;gap:.5rem;flex-wrap:wrap}
+    .tab{border:1px solid var(--line);background:var(--soft);color:var(--text);padding:.45rem .8rem;border-radius:999px;cursor:pointer}
+    .tab.active{background:var(--accent);color:#0b1020;font-weight:700;border-color:transparent}
+    main{padding:1rem 0 2rem}
+    .panel{display:none}
+    .panel.active{display:block}
+    .grid{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:1rem}
+    h2{margin-top:.2rem}
+    h3{margin-top:0}
+    p,li{color:#dde5ff}
+    .muted{color:var(--muted)}
+    .small{font-size:.9rem}
+    label{display:block;margin:.45rem 0 .2rem;font-weight:600}
+    input[type="range"],select,button,input[type="number"]{width:100%}
+    button{margin-top:.6rem;background:var(--accent);color:#08102a;border:0;border-radius:10px;padding:.55rem .8rem;font-weight:700;cursor:pointer}
+    .inline{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+    .pill{display:inline-block;background:#23306a;border:1px solid #334186;padding:.2rem .55rem;border-radius:999px;font-size:.8rem;color:#ccdaff}
+    .score{font-size:1.1rem;font-weight:800}
+    .ok{color:var(--ok)} .warn{color:var(--warn)} .danger{color:var(--danger)}
+    table{width:100%;border-collapse:collapse}
+    th,td{border:1px solid var(--line);padding:.5rem;text-align:left;font-size:.92rem}
+    th{background:#18224a}
+    canvas{background:#0f1736;border:1px solid var(--line);border-radius:8px;max-width:100%}
+    footer{padding:1.5rem 0 2.5rem;color:var(--muted)}
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Evolutionary Intelligence Lab</h1>
+    <p class="sub">Standalone interactive sandbox for deep GA/EA study (exam + practical intuition).</p>
+    <nav id="tabs"></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="intro" class="panel active">
+    <div class="card">
+      <h2>How to study with this lab</h2>
+      <ol>
+        <li>Read each concept card until you can explain it without notes.</li>
+        <li>Use the simulators to build causal intuition (what happens when parameters change).</li>
+        <li>Practice diagnosis: infer why a run failed and propose fixes.</li>
+        <li>Finish with quiz + checklist and revisit weak zones.</li>
+      </ol>
+      <p class="small muted">Scope: GA foundations + ES/DE/MOEA perspectives, constraints, and exam-level reasoning.</p>
+    </div>
+  </section>
+
+  <section id="concept-map" class="panel">
+    <h2>Concept Map (Deep Coverage)</h2>
+    <div class="grid" id="conceptGrid"></div>
+  </section>
+
+  <section id="encoding-operators" class="panel">
+    <h2>Encoding & Operators Lab</h2>
+    <div class="grid">
+      <article class="card">
+        <h3>1) Choose encoding</h3>
+        <label for="encType">Representation type</label>
+        <select id="encType">
+          <option value="binary">Binary chromosome</option>
+          <option value="real">Real-valued vector</option>
+          <option value="perm">Permutation</option>
+        </select>
+        <div id="encodingDesc" class="small muted" style="margin-top:.5rem"></div>
+      </article>
+
+      <article class="card">
+        <h3>2) Crossover demo</h3>
+        <button id="runCross">Generate parents + crossover</button>
+        <p class="small"><strong>Parent A:</strong> <span id="pa">-</span></p>
+        <p class="small"><strong>Parent B:</strong> <span id="pb">-</span></p>
+        <p class="small"><strong>Child 1:</strong> <span id="c1">-</span></p>
+        <p class="small"><strong>Child 2:</strong> <span id="c2">-</span></p>
+      </article>
+
+      <article class="card">
+        <h3>3) Mutation demo</h3>
+        <button id="runMut">Mutate child 1</button>
+        <p class="small"><strong>Before:</strong> <span id="mutBefore">-</span></p>
+        <p class="small"><strong>After:</strong> <span id="mutAfter">-</span></p>
+        <p class="small muted">Observe feasibility: permutation mutation must keep unique elements; real mutation should respect bounds.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="selection-pressure" class="panel">
+    <h2>Selection Pressure Simulator</h2>
+    <div class="grid">
+      <article class="card">
+        <label>Selection method</label>
+        <select id="selMethod">
+          <option value="tournament">Tournament</option>
+          <option value="roulette">Roulette (fitness-proportionate)</option>
+          <option value="rank">Rank-based</option>
+        </select>
+
+        <label>Tournament size (only for tournament)</label>
+        <input type="range" min="2" max="8" value="3" id="tourK" />
+        <p class="small">k = <span id="tourKV">3</span></p>
+
+        <button id="runSelect">Run 200 parent picks</button>
+        <p class="small muted">Population has fixed fitness profile (lower is better).</p>
+      </article>
+
+      <article class="card">
+        <h3>Pick frequency by individual</h3>
+        <canvas id="selectionChart" width="520" height="260"></canvas>
+        <p id="selInsight" class="small"></p>
+      </article>
+    </div>
+  </section>
+
+  <section id="pipeline-dynamics" class="panel">
+    <h2>Pipeline Dynamics: Exploration vs Exploitation</h2>
+    <div class="grid">
+      <article class="card">
+        <label>Selection pressure</label><input id="pSel" type="range" min="2" max="8" value="3" />
+        <label>Mutation rate</label><input id="pMut" type="range" min="1" max="50" value="10" />
+        <label>Crossover rate</label><input id="pCross" type="range" min="0" max="100" value="90" />
+        <label>Population size</label><input id="pPop" type="range" min="20" max="300" step="10" value="80" />
+        <label>Elitism count</label><input id="pElite" type="range" min="0" max="10" value="1" />
+        <button id="simulatePipeline">Simulate behavior profile</button>
+      </article>
+
+      <article class="card">
+        <h3>Estimated outcomes</h3>
+        <p class="score" id="outSpeed"></p>
+        <p class="score" id="outDiv"></p>
+        <p class="score" id="outPrem"></p>
+        <p class="score" id="outRob"></p>
+        <p id="pipelineAdvice" class="small"></p>
+      </article>
+
+      <article class="card">
+        <h3>Interpreting curves (exam framing)</h3>
+        <ul class="small">
+          <li><strong>Best improves, mean stagnates:</strong> exploitation concentrated in few lineages.</li>
+          <li><strong>Best and mean both flat early:</strong> low exploration or weak variation operators.</li>
+          <li><strong>High run-to-run variance:</strong> parameter fragility, insufficient population/diversity.</li>
+          <li><strong>Very fast early drop then plateau:</strong> typical premature convergence signature.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section id="constraints-multiobjective" class="panel">
+    <h2>Constraints + Multi-objective Reasoning</h2>
+    <div class="grid">
+      <article class="card">
+        <h3>Constraint handling chooser</h3>
+        <label>Constraint severity</label>
+        <select id="consSeverity">
+          <option value="light">Light (few mild violations)</option>
+          <option value="medium">Medium</option>
+          <option value="hard">Hard / narrow feasible region</option>
+        </select>
+        <label>Feasibility knowledge</label>
+        <select id="consKnow">
+          <option value="known">Known feasibility checks + repair possible</option>
+          <option value="unknown">No robust repair function</option>
+        </select>
+        <button id="consBtn">Recommend strategy</button>
+        <p id="consOut" class="small"></p>
+      </article>
+
+      <article class="card">
+        <h3>Pareto front mini-lab</h3>
+        <p class="small muted">Generate random solutions in (f1, f2) minimization and identify non-dominated set.</p>
+        <button id="paretoBtn">Generate + detect Pareto front</button>
+        <canvas id="paretoCanvas" width="520" height="260"></canvas>
+        <p id="paretoOut" class="small"></p>
+      </article>
+    </div>
+  </section>
+
+  <section id="algorithm-choice" class="panel">
+    <h2>Algorithm Family Decision Studio</h2>
+    <div class="card">
+      <table>
+        <thead><tr><th>Family</th><th>Core mechanism</th><th>Best when</th><th>Main risks</th></tr></thead>
+        <tbody>
+          <tr><td>GA</td><td>Selection + recombination + mutation</td><td>Custom encodings, mixed/discrete spaces</td><td>Premature convergence, operator mismatch</td></tr>
+          <tr><td>ES / CMA-ES</td><td>Mutation-centric adaptation</td><td>Continuous difficult landscapes</td><td>Computational overhead</td></tr>
+          <tr><td>DE</td><td>Vector differentials (F, CR)</td><td>Continuous black-box baseline</td><td>Parameter sensitivity, scale effects</td></tr>
+          <tr><td>MOEA (NSGA-II)</td><td>Pareto ranking + diversity preservation</td><td>Conflicting objectives</td><td>Needs evaluation budget</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid" style="margin-top:.8rem">
+      <article class="card">
+        <label>Problem structure</label>
+        <select id="probType">
+          <option value="cont">Continuous black-box</option>
+          <option value="mixed">Mixed/discrete + custom constraints</option>
+          <option value="multi">Multi-objective</option>
+          <option value="constr">Highly constrained</option>
+        </select>
+        <label>Evaluation budget</label>
+        <select id="probBudget">
+          <option value="low">Low</option>
+          <option value="mid">Medium</option>
+          <option value="high">High</option>
+        </select>
+        <button id="chooseAlgo">Recommend algorithm</button>
+        <p id="algoOut" class="small"></p>
+      </article>
+
+      <article class="card">
+        <h3>Deep decision checklist</h3>
+        <ul class="small">
+          <li>What representation preserves locality and feasibility?</li>
+          <li>What variation operator matches your encoding semantics?</li>
+          <li>Which failure mode is most likely: stagnation, deception, or feasibility collapse?</li>
+          <li>How many evaluations can you afford per run and across seeds?</li>
+          <li>How will you validate robustness (median + variance across seeds)?</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section id="quiz-checklist" class="panel">
+    <h2>Exam Drill Zone</h2>
+    <div class="grid">
+      <article class="card">
+        <h3>Quiz</h3>
+        <div id="quizBox"></div>
+        <button id="gradeQuiz">Grade</button>
+        <p id="quizOut" class="score"></p>
+      </article>
+      <article class="card">
+        <h3>Readiness Checklist</h3>
+        <div id="checkBox"></div>
+        <button id="gradeChecklist">Compute readiness</button>
+        <p id="checkOut" class="score"></p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap small">Single-file standalone educational app — no dependencies.</footer>
+
+<script>
+const tabs = [
+  ['intro','Intro'],['concept-map','Concept Map'],['encoding-operators','Encoding & Operators'],['selection-pressure','Selection Pressure'],
+  ['pipeline-dynamics','Pipeline Dynamics'],['constraints-multiobjective','Constraints + Pareto'],['algorithm-choice','Algorithm Choice'],['quiz-checklist','Exam Drill']
+];
+const conceptCards = [
+  ['Problem formulation','Define decision variables, objective(s), constraints, and the legal search space. Poor formulation cannot be fixed by better operators.'],
+  ['Fitness landscape intuition','Rugged, deceptive, and plateaus change which operators work. Evolutionary methods are landscape navigators, not magic solvers.'],
+  ['Representation quality','Encoding should preserve semantic proximity: small genotype changes should produce meaningful phenotype changes.'],
+  ['Selection pressure','Controls exploitation intensity. Too high => lineage collapse. Too low => random drift and slow progress.'],
+  ['Variation operators','Crossover recombines building blocks. Mutation injects novelty and supports escaping local traps.'],
+  ['Replacement policy','Generational, steady-state, (μ,λ), (μ+λ), elitist variants: each changes selection dynamics and memory of good solutions.'],
+  ['Diversity management','Maintain genotype/phenotype diversity via mutation schedule, niching, random immigrants, or restarts.'],
+  ['Constraint handling','Penalty, repair, feasibility-first, and multi-objective violation handling each imply different search bias.'],
+  ['No free lunch','No optimizer dominates all problems. Performance claims must be contextual (problem class + budget).'],
+  ['Evaluation protocol','Use multiple seeds, report median + interquartile range, track best/mean/diversity through time.'],
+  ['Multi-objective EA','Dominance ranking + spread preservation approximates Pareto set rather than one scalar optimum.'],
+  ['Exam diagnostics','Map symptoms to causes: fast stagnation, oscillation, high variance, feasibility loss, and operator mismatch.']
+];
+
+function randInt(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
+
+(function initTabs(){
+  const nav=document.getElementById('tabs');
+  nav.innerHTML=tabs.map((t,i)=>`<button class="tab ${i===0?'active':''}" data-id="${t[0]}">${t[1]}</button>`).join('');
+  nav.addEventListener('click',e=>{
+    if(!e.target.classList.contains('tab')) return;
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    e.target.classList.add('active');
+    document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+    document.getElementById(e.target.dataset.id).classList.add('active');
+  });
+})();
+
+(function initConcepts(){
+  document.getElementById('conceptGrid').innerHTML = conceptCards.map(([t,d]) => `<article class="card"><h3>${t}</h3><p class="small">${d}</p></article>`).join('');
+})();
+
+const encDesc = {
+  binary: 'Binary encoding: simple and robust for boolean/combinatorial structures. Typical operators: one-point crossover + bit-flip mutation.',
+  real: 'Real-valued encoding: common in continuous optimization. Operators: arithmetic/blend crossover + Gaussian mutation with bounds.',
+  perm: 'Permutation encoding: ordering problems (TSP/scheduling). Use order-preserving crossover and swap/inversion mutation.'
+};
+let lastChild = null;
+
+function makeBinary(){ return Array.from({length:10},()=>randInt(0,1)).join('') }
+function makeReal(){ return Array.from({length:6},()=> (Math.random()*10-5).toFixed(2)).join(', ') }
+function makePerm(){
+  const arr=[1,2,3,4,5,6,7,8];
+  for(let i=arr.length-1;i>0;i--){const j=randInt(0,i);[arr[i],arr[j]]=[arr[j],arr[i]]}
+  return arr.join('-')
+}
+
+function crossover(type,a,b){
+  if(type==='binary'){
+    const cut=randInt(1,a.length-2);
+    return [a.slice(0,cut)+b.slice(cut), b.slice(0,cut)+a.slice(cut)];
+  }
+  if(type==='real'){
+    const A=a.split(', ').map(Number), B=b.split(', ').map(Number), alpha=Math.random();
+    const c1=A.map((x,i)=>(alpha*x+(1-alpha)*B[i]).toFixed(2)).join(', ');
+    const c2=A.map((x,i)=>(alpha*B[i]+(1-alpha)*x).toFixed(2)).join(', ');
+    return [c1,c2];
+  }
+  // permutation: order crossover-like (simple)
+  const A=a.split('-').map(Number), B=b.split('-').map(Number);
+  const L=A.length; const i=randInt(1,L-3), j=randInt(i+1,L-2);
+  const seg=A.slice(i,j+1); const rest=B.filter(x=>!seg.includes(x));
+  const child=[...rest.slice(0,i),...seg,...rest.slice(i)];
+  const seg2=B.slice(i,j+1); const rest2=A.filter(x=>!seg2.includes(x));
+  const child2=[...rest2.slice(0,i),...seg2,...rest2.slice(i)];
+  return [child.join('-'), child2.join('-')];
+}
+
+function mutate(type,x){
+  if(type==='binary'){
+    const idx=randInt(0,x.length-1); const arr=x.split(''); arr[idx]=arr[idx]==='0'?'1':'0'; return arr.join('');
+  }
+  if(type==='real'){
+    const arr=x.split(', ').map(Number); const idx=randInt(0,arr.length-1);
+    arr[idx]=clamp(arr[idx] + (Math.random()*2-1), -5, 5);
+    return arr.map(v=>v.toFixed(2)).join(', ');
+  }
+  const arr=x.split('-'); const i=randInt(0,arr.length-1), j=randInt(0,arr.length-1); [arr[i],arr[j]]=[arr[j],arr[i]]; return arr.join('-');
+}
+
+(function initEncoding(){
+  const sel=document.getElementById('encType');
+  const desc=document.getElementById('encodingDesc');
+  desc.textContent=encDesc[sel.value];
+  sel.addEventListener('change',()=>{desc.textContent=encDesc[sel.value]});
+
+  document.getElementById('runCross').addEventListener('click',()=>{
+    const t=sel.value;
+    const a=t==='binary'?makeBinary():t==='real'?makeReal():makePerm();
+    const b=t==='binary'?makeBinary():t==='real'?makeReal():makePerm();
+    const [c1,c2]=crossover(t,a,b);
+    document.getElementById('pa').textContent=a;
+    document.getElementById('pb').textContent=b;
+    document.getElementById('c1').textContent=c1;
+    document.getElementById('c2').textContent=c2;
+    lastChild=c1;
+  });
+
+  document.getElementById('runMut').addEventListener('click',()=>{
+    if(!lastChild){alert('Generate crossover first.');return}
+    const t=sel.value; document.getElementById('mutBefore').textContent=lastChild;
+    const m=mutate(t,lastChild); document.getElementById('mutAfter').textContent=m; lastChild=m;
+  });
+})();
+
+function drawBars(canvas,data,color='#78a6ff'){
+  const ctx=canvas.getContext('2d'); ctx.clearRect(0,0,canvas.width,canvas.height);
+  const w=canvas.width,h=canvas.height,p=28;
+  const max=Math.max(...data,1);
+  ctx.strokeStyle='#2f3a73'; ctx.strokeRect(0,0,w,h);
+  data.forEach((v,i)=>{
+    const bw=(w-2*p)/data.length-4; const x=p+i*((w-2*p)/data.length)+2;
+    const bh=(h-2*p)*(v/max); const y=h-p-bh;
+    ctx.fillStyle=color; ctx.fillRect(x,y,bw,bh);
+    ctx.fillStyle='#dbe5ff'; ctx.font='11px sans-serif'; ctx.fillText(String(i+1),x,h-10);
+  });
+}
+
+(function initSelection(){
+  const fitness=[10,12,14,16,18,22,26,35,50,80]; // lower is better
+  const chart=document.getElementById('selectionChart');
+  const kInput=document.getElementById('tourK');
+  kInput.addEventListener('input',()=>document.getElementById('tourKV').textContent=kInput.value);
+
+  function pick(method,k){
+    if(method==='tournament'){
+      const idxs=[]; for(let i=0;i<k;i++) idxs.push(randInt(0,fitness.length-1));
+      return idxs.reduce((best,i)=> fitness[i]<fitness[best]?i:best, idxs[0]);
+    }
+    if(method==='roulette'){
+      const weights=fitness.map(f=>1/(f+1e-9));
+      const s=weights.reduce((a,b)=>a+b,0); let r=Math.random()*s;
+      for(let i=0;i<weights.length;i++){r-=weights[i]; if(r<=0) return i}
+      return weights.length-1;
+    }
+    // rank
+    const sorted=[...fitness.map((f,i)=>({f,i}))].sort((a,b)=>a.f-b.f);
+    const probs=sorted.map((_,i)=> (sorted.length-i));
+    const sum=probs.reduce((a,b)=>a+b,0); let r=Math.random()*sum;
+    for(let i=0;i<probs.length;i++){r-=probs[i]; if(r<=0) return sorted[i].i}
+    return sorted[0].i;
+  }
+
+  document.getElementById('runSelect').addEventListener('click',()=>{
+    const m=document.getElementById('selMethod').value; const k=+kInput.value;
+    const counts=Array(fitness.length).fill(0);
+    for(let i=0;i<200;i++) counts[pick(m,k)]++;
+    drawBars(chart,counts);
+    const top=counts.indexOf(Math.max(...counts))+1;
+    let insight=`Most frequently selected individual: #${top}. `;
+    if(m==='tournament') insight += `Increasing k raises pressure and amplifies exploitation.`;
+    if(m==='roulette') insight += `Sensitive to fitness scaling; outliers can dominate selection.`;
+    if(m==='rank') insight += `More stable pressure than roulette; robust to scaling.`;
+    document.getElementById('selInsight').textContent=insight;
+  });
+})();
+
+(function initPipeline(){
+  document.getElementById('simulatePipeline').addEventListener('click',()=>{
+    const s=+document.getElementById('pSel').value;
+    const m=+document.getElementById('pMut').value/100;
+    const c=+document.getElementById('pCross').value/100;
+    const p=+document.getElementById('pPop').value;
+    const e=+document.getElementById('pElite').value;
+
+    const speed=clamp(Math.round(30+s*7+c*25-m*35+e*3),0,100);
+    const div=clamp(Math.round(65+m*95+p/8-s*8-e*5),0,100);
+    const prem=clamp(Math.round(50+s*9+e*4-m*75-p/12),0,100);
+    const rob=clamp(Math.round(45+div*0.4-prem*0.35+p/20),0,100);
+
+    const label=v=> v>=70?'High':v>=45?'Medium':'Low';
+    const set=(id,name,v,goodHigh=true)=>{
+      const el=document.getElementById(id);
+      el.textContent=`${name}: ${label(v)} (${v}/100)`;
+      el.className='score';
+      if(goodHigh){ if(v>=70) el.classList.add('ok'); else if(v<45) el.classList.add('warn'); }
+      else { if(v<45) el.classList.add('ok'); else if(v>=70) el.classList.add('danger'); }
+    }
+    set('outSpeed','Convergence speed',speed,true);
+    set('outDiv','Diversity retention',div,true);
+    set('outPrem','Premature convergence risk',prem,false);
+    set('outRob','Run-to-run robustness',rob,true);
+
+    let advice='Balanced setup. '; 
+    if(prem>70) advice='Risk is high: reduce selection pressure/elitism and increase mutation or population. ';
+    if(div<40) advice += 'Diversity is weak: consider random immigrants, restart, or weaker tournament.';
+    else advice += 'For exams, justify each parameter by its exploration/exploitation effect.';
+    document.getElementById('pipelineAdvice').textContent=advice;
+  });
+})();
+
+(function initConstraintsPareto(){
+  document.getElementById('consBtn').addEventListener('click',()=>{
+    const sev=document.getElementById('consSeverity').value;
+    const know=document.getElementById('consKnow').value;
+    let rec='';
+    if(sev==='light') rec='Penalty methods are often sufficient; tune penalty schedule to avoid infeasible dominance.';
+    if(sev==='medium') rec='Use feasibility-first ranking or adaptive penalties; preserve a feasible elite subset.';
+    if(sev==='hard') rec='Prefer repair + feasibility-first, or two-objective handling (objective + violation) to guide search toward feasibility.';
+    if(know==='known') rec += ' Since repair is available, integrate it after mutation/crossover.';
+    if(know==='unknown') rec += ' Without reliable repair, avoid overly harsh static penalties early on.';
+    document.getElementById('consOut').textContent=rec;
+  });
+
+  function dominates(a,b){ return (a.x<=b.x && a.y<=b.y) && (a.x<b.x || a.y<b.y); }
+  document.getElementById('paretoBtn').addEventListener('click',()=>{
+    const pts=Array.from({length:35},()=>({x:Math.random(),y:Math.random()}));
+    const front=pts.filter(p=> !pts.some(q=>dominates(q,p)));
+    const c=document.getElementById('paretoCanvas'); const ctx=c.getContext('2d');
+    ctx.clearRect(0,0,c.width,c.height);
+    ctx.fillStyle='#0f1736';ctx.fillRect(0,0,c.width,c.height);
+    ctx.strokeStyle='#2f3a73';ctx.strokeRect(0,0,c.width,c.height);
+    const M=28, W=c.width-2*M, H=c.height-2*M;
+    ctx.fillStyle='#9fb7ff';
+    pts.forEach(p=>{const x=M+p.x*W, y=M+(1-p.y)*H; ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill();});
+    ctx.fillStyle='#3ddc97';
+    front.forEach(p=>{const x=M+p.x*W, y=M+(1-p.y)*H; ctx.beginPath();ctx.arc(x,y,4.5,0,Math.PI*2);ctx.fill();});
+    const sorted=[...front].sort((a,b)=>a.x-b.x);
+    ctx.strokeStyle='#3ddc97'; ctx.beginPath();
+    sorted.forEach((p,i)=>{const x=M+p.x*W, y=M+(1-p.y)*H; if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y)});
+    ctx.stroke();
+    document.getElementById('paretoOut').textContent=`Generated ${pts.length} solutions; non-dominated set size: ${front.length}. Green points approximate the Pareto frontier.`;
+  });
+})();
+
+(function initAlgoChoice(){
+  document.getElementById('chooseAlgo').addEventListener('click',()=>{
+    const t=document.getElementById('probType').value;
+    const b=document.getElementById('probBudget').value;
+    let out='';
+    if(t==='cont') out = b==='low' ? 'Start with DE (compact and strong baseline). If unstable, adjust F/CR and increase population modestly.' : 'DE baseline + consider CMA-ES for difficult rugged continuous landscapes.';
+    if(t==='mixed') out = 'Use GA with encoding-aware operators; prioritize feasibility-preserving crossover/mutation.';
+    if(t==='multi') out = b==='low' ? 'Use small-population NSGA-II and focus on diversity metrics.' : 'Use NSGA-II (or SPEA2), report Pareto spread + convergence indicators.';
+    if(t==='constr') out = 'Use feasibility-first EA + repair (if possible), or objective+violation bi-objective formulation.';
+    document.getElementById('algoOut').textContent=out;
+  });
+})();
+
+(function initQuiz(){
+  const Q=[
+    ['If tournament size becomes very high, the most likely effect is...', ['Stronger exploitation and early convergence risk','Guaranteed global optimum','No meaningful effect'],0],
+    ['Why can roulette selection be unstable?', ['It ignores fitness','It is sensitive to fitness scaling/outliers','It cannot handle minimization'],1],
+    ['For permutation problems, a valid mutation is...', ['Gaussian perturbation','Bit flip','Swap/inversion preserving permutation validity'],2],
+    ['In constrained optimization with narrow feasible region, a strong option is...', ['Ignore constraints early and late','Feasibility-first + repair or violation-aware ranking','Only increase crossover'],1],
+    ['In MOEA, the primary target is...', ['One scalar minimum','A set of non-dominated trade-off solutions','Maximum mutation'],1],
+    ['Which metric best captures robustness?', ['Best single run only','Median and variability across seeds','Number of generations only'],1]
+  ];
+  const box=document.getElementById('quizBox');
+  box.innerHTML=Q.map((q,i)=>`<div class="small" style="margin-bottom:.7rem"><strong>Q${i+1}.</strong> ${q[0]}${q[1].map((o,j)=>`<label><input type="radio" name="q${i}" value="${j}"> ${o}</label>`).join('')}</div>`).join('');
+  document.getElementById('gradeQuiz').addEventListener('click',()=>{
+    let c=0;
+    Q.forEach((q,i)=>{const s=document.querySelector(`input[name='q${i}']:checked`); if(s && +s.value===q[2]) c++;});
+    const pct=Math.round(c/Q.length*100); const out=document.getElementById('quizOut');
+    out.textContent=`${c}/${Q.length} (${pct}%)`;
+    out.className='score '+(pct>=80?'ok':pct>=60?'warn':'danger');
+  });
+})();
+
+(function initChecklist(){
+  const items=[
+    'I can design representation + operators matched to problem structure.',
+    'I can explain exploration vs exploitation with concrete parameter effects.',
+    'I can diagnose premature convergence from best/mean/diversity trends.',
+    'I can justify GA vs ES vs DE vs MOEA choice under budget constraints.',
+    'I can explain at least two constraint handling strategies and trade-offs.',
+    'I can interpret Pareto dominance and non-dominated front quality.',
+    'I can describe a robust evaluation protocol using multiple seeds.'
+  ];
+  const box=document.getElementById('checkBox');
+  box.innerHTML=items.map((x,i)=>`<label class='small'><input type='checkbox' id='ck${i}'> ${x}</label>`).join('');
+  document.getElementById('gradeChecklist').addEventListener('click',()=>{
+    const done=items.filter((_,i)=>document.getElementById('ck'+i).checked).length;
+    const pct=Math.round(done/items.length*100);
+    const out=document.getElementById('checkOut');
+    out.textContent=`Readiness: ${done}/${items.length} (${pct}%)`;
+    out.className='score '+(pct>=85?'ok':pct>=60?'warn':'danger');
+  });
+})();
+</script>
+</body>
+</html>
